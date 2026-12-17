@@ -10,65 +10,153 @@ import {
   LockIcon,
   MailIcon,
 } from "lucide-react";
-import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useLoginMutation } from "@/hooks/use-login-mutation";
+import { useResendVerificationCodeMutation } from "@/hooks/use-resend-verification-code-mutation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError } from "@/lib/api-client";
 import { loginSchema, type LoginInput } from "@/schemas/auth";
+import { useVerificationStore } from "@/stores/verification-store";
+import { LOGIN_ERROR_CODES, RESEND_CODE_ERROR_CODES } from "@/types/auth";
 
-function errorKey(error: unknown) {
+type BannerKey =
+  | "errorInvalidCredentials"
+  | "errorEmailNotVerified"
+  | "errorResendLimit"
+  | "errorLocked"
+  | "errorTooManyRequests"
+  | "errorCodeNotSent"
+  | "errorNetwork"
+  | "errorGeneric";
+
+function bannerKey(error: unknown): BannerKey {
   if (error instanceof ApiError) {
-    return error.status === 400 || error.status === 401
-      ? "errorInvalidCredentials"
-      : "errorGeneric";
+    switch (error.code) {
+      case LOGIN_ERROR_CODES.invalidCredentials:
+        return "errorInvalidCredentials";
+      case LOGIN_ERROR_CODES.emailNotVerified:
+        return "errorEmailNotVerified";
+      case LOGIN_ERROR_CODES.resendLimitReached:
+        return "errorResendLimit";
+      case LOGIN_ERROR_CODES.locked:
+        return "errorLocked";
+      case LOGIN_ERROR_CODES.tooManyRequests:
+        return "errorTooManyRequests";
+      case LOGIN_ERROR_CODES.codeNotSent:
+        return "errorCodeNotSent";
+      default:
+        return error.status === 401 ? "errorInvalidCredentials" : "errorGeneric";
+    }
   }
   // fetch() rejects with a TypeError when the server can't be reached.
   return error instanceof TypeError ? "errorNetwork" : "errorGeneric";
 }
 
-export function LoginForm() {
+const linkClass =
+  "cursor-pointer rounded-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-60 disabled:hover:no-underline";
+
+type LoginFormProps = {
+  defaultEmail?: string;
+  /** Called once a code is on its way. `alreadySent`: one was sent under a minute ago. */
+  onCodeSent: (credentials: LoginInput, alreadySent: boolean) => void;
+};
+
+/** Sign-in step 1: email and password. The API then emails a code. */
+export function LoginForm({ defaultEmail = "", onCodeSent }: LoginFormProps) {
   const t = useTranslations("auth.login");
   const tValidation = useTranslations("validation");
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
+  const [banner, setBanner] = useState<BannerKey | null>(null);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const loginMutation = useLoginMutation();
+  const resendMutation = useResendVerificationCodeMutation();
+  const startVerification = useVerificationStore((state) => state.start);
 
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "", rememberMe: true },
+    defaultValues: { email: defaultEmail, password: "" },
     mode: "onTouched",
   });
 
   function onSubmit(values: LoginInput) {
+    setBanner(null);
     loginMutation.mutate(values, {
-      onSuccess: () => {
-        toast.success(t("success"));
-        router.push("/");
-        router.refresh();
+      onSuccess: () => onCodeSent(values, false),
+      onError: (error) => {
+        if (
+          error instanceof ApiError &&
+          error.code === LOGIN_ERROR_CODES.resendTooSoon
+        ) {
+          // The password was right and a code is still on its way.
+          return onCodeSent(values, true);
+        }
+        const key = bannerKey(error);
+        setUnverifiedEmail(key === "errorEmailNotVerified" ? values.email : null);
+        setBanner(key);
       },
     });
   }
 
-  const isPending = loginMutation.isPending;
+  /** Account not verified yet: send a verification code and finish signup. */
+  function onVerifyEmail() {
+    if (!unverifiedEmail) return;
+    const email = unverifiedEmail;
+    const goVerify = () => {
+      startVerification(email);
+      router.push("/verify-email");
+    };
+    resendMutation.mutate(email, {
+      onSuccess: goVerify,
+      onError: (error) => {
+        // A code sent under a minute ago is still valid: use it.
+        if (
+          error instanceof ApiError &&
+          error.code === RESEND_CODE_ERROR_CODES.tooSoon
+        ) {
+          return goVerify();
+        }
+        setBanner(bannerKey(error));
+      },
+    });
+  }
+
+  const isPending =
+    loginMutation.isPending || resendMutation.isPending || resendMutation.isSuccess;
 
   return (
     <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
       <FieldGroup className="gap-5">
-        {loginMutation.isError && (
+        {banner && (
           <div
             role="alert"
             className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/8 px-4 py-3 text-sm text-destructive motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-300"
           >
             <CircleAlertIcon className="mt-px size-4 shrink-0" aria-hidden />
-            <p>{t(errorKey(loginMutation.error))}</p>
+            <p>
+              {t(banner)}
+              {banner === "errorEmailNotVerified" && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    onClick={onVerifyEmail}
+                    disabled={isPending}
+                    className={linkClass}
+                  >
+                    {resendMutation.isPending
+                      ? t("sendingVerificationCode")
+                      : t("sendVerificationCode")}
+                  </button>
+                </>
+              )}
+            </p>
           </div>
         )}
 
@@ -89,7 +177,7 @@ export function LoginForm() {
                   type="email"
                   inputMode="email"
                   autoComplete="email"
-                  autoFocus
+                  autoFocus={!defaultEmail}
                   spellCheck={false}
                   placeholder={t("emailPlaceholder")}
                   aria-invalid={fieldState.invalid}
@@ -131,6 +219,7 @@ export function LoginForm() {
                   id="password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
+                  autoFocus={Boolean(defaultEmail)}
                   placeholder={t("passwordPlaceholder")}
                   aria-invalid={fieldState.invalid}
                   aria-describedby={
@@ -163,35 +252,13 @@ export function LoginForm() {
           )}
         />
 
-        <Controller
-          name="rememberMe"
-          control={form.control}
-          render={({ field }) => (
-            <Field orientation="horizontal" className="gap-2">
-              <Checkbox
-                id="remember-me"
-                name={field.name}
-                checked={field.value}
-                onCheckedChange={field.onChange}
-                disabled={isPending}
-              />
-              <FieldLabel
-                htmlFor="remember-me"
-                className="cursor-pointer font-normal text-muted-foreground"
-              >
-                {t("rememberMe")}
-              </FieldLabel>
-            </Field>
-          )}
-        />
-
         <Button
           type="submit"
           disabled={isPending}
-          aria-busy={isPending}
+          aria-busy={loginMutation.isPending}
           className="group/submit mt-1 h-11 w-full cursor-pointer rounded-lg text-base font-medium hover:bg-primary/90"
         >
-          {isPending ? (
+          {loginMutation.isPending ? (
             <>
               <Loader2Icon className="size-4 animate-spin" aria-hidden />
               {t("submitting")}

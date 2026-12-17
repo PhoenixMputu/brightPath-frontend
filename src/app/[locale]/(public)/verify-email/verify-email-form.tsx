@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlertIcon, ClockIcon, Loader2Icon } from "lucide-react";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -23,11 +23,13 @@ import {
   InputOTPSeparator,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
+import { EXPIRY_WARNING_SECONDS, useCodeTimers } from "@/hooks/use-code-timers";
 import { useMounted } from "@/hooks/use-mounted";
 import { useResendVerificationCodeMutation } from "@/hooks/use-resend-verification-code-mutation";
 import { useVerifyEmailMutation } from "@/hooks/use-verify-email-mutation";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError } from "@/lib/api-client";
+import { formatSeconds } from "@/lib/format-duration";
 import { cn } from "@/lib/utils";
 import {
   VERIFICATION_CODE_LENGTH,
@@ -39,13 +41,6 @@ import {
   RESEND_CODE_ERROR_CODES,
   VERIFY_EMAIL_ERROR_CODES,
 } from "@/types/auth";
-
-/** A code is valid for 10 minutes (POST /auth/verify-email). */
-const CODE_VALIDITY_SECONDS = 10 * 60;
-/** The API sends at most one code per minute. */
-const RESEND_COOLDOWN_SECONDS = 60;
-/** Below this, the validity countdown turns to the warning color. */
-const EXPIRY_WARNING_SECONDS = 60;
 
 // Field errors are translation keys. Keys starting with "verifyEmail." come
 // from the API (auth.verifyEmail namespace); the others are Zod keys.
@@ -69,28 +64,6 @@ function fallbackKey(error: unknown): BannerKey {
   }
   // fetch() rejects with a TypeError when the server can't be reached.
   return error instanceof TypeError ? "errorNetwork" : "errorGeneric";
-}
-
-/** Seconds left on the code's validity and on the resend cooldown. */
-function useCodeTimers(codeSentAt: number) {
-  const [now, setNow] = useState(() => Date.now());
-  // Clamped so a code sent after the last tick never shows more than the max.
-  const elapsed = Math.max(0, (now - codeSentAt) / 1000);
-  const validFor = Math.max(0, Math.ceil(CODE_VALIDITY_SECONDS - elapsed));
-  const resendIn = Math.max(0, Math.ceil(RESEND_COOLDOWN_SECONDS - elapsed));
-  const ticking = validFor > 0;
-
-  useEffect(() => {
-    if (!ticking) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [ticking, codeSentAt]);
-
-  return { validFor, resendIn };
-}
-
-function formatSeconds(seconds: number) {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 const linkClass =

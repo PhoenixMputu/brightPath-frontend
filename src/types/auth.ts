@@ -32,6 +32,32 @@ export type MessageResponse = {
   message: string;
 };
 
+export type VerifyLoginResponse = {
+  message: string;
+  /** The signed-in user. The session tokens are set as httpOnly cookies. */
+  data: User;
+};
+
+/** Error codes of POST /auth/login (step 1: password check, code emailed). */
+export const LOGIN_ERROR_CODES = {
+  invalidCredentials: "INVALID_CREDENTIALS",
+  emailNotVerified: "EMAIL_NOT_VERIFIED",
+  resendTooSoon: "OTP_RESEND_TOO_SOON",
+  resendLimitReached: "OTP_RESEND_LIMIT_REACHED",
+  locked: "OTP_VERIFICATION_LOCKED",
+  tooManyRequests: "TOO_MANY_REQUESTS",
+  codeNotSent: "LOGIN_CODE_NOT_SENT",
+} as const;
+
+/** Error codes of POST /auth/verify-login (step 2: code exchanged for a session). */
+export const VERIFY_LOGIN_ERROR_CODES = {
+  invalid: "OTP_INVALID",
+  expired: "OTP_EXPIRED",
+  tooManyAttempts: "OTP_TOO_MANY_ATTEMPTS",
+  locked: "OTP_VERIFICATION_LOCKED",
+  sessionNotOpened: "SESSION_NOT_OPENED",
+} as const;
+
 /** Error codes the API sends in the `code` field of a register error. */
 export const REGISTER_ERROR_CODES = {
   emailInUse: "EMAIL_ALREADY_IN_USE",
