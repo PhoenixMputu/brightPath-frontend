@@ -32,7 +32,8 @@
       "errorResendLimit": "Vous avez demandé 5 codes en une heure. Réessayez plus tard.",
       "errorLocked": "Trop de codes incorrects aujourd'hui. Réessayez dans 24 heures.",
       "errorTooManyRequests": "Trop de tentatives. Patientez quelques minutes et réessayez.",
-      "errorCodeNotSent": "Le code de connexion n'a pas pu être envoyé. Réessayez."
+      "errorCodeNotSent": "Le code de connexion n'a pas pu être envoyé. Réessayez.",
+      "resumingSession": "Reprise de votre session…"
     },
     "brand": {
       "eyebrow": "Orientation scolaire",
@@ -170,5 +171,10 @@
     "confirmPasswordRequired": "Confirmez votre mot de passe.",
     "passwordMismatch": "Les mots de passe ne correspondent pas.",
     "codeInvalid": "Saisissez les 6 chiffres du code."
+  },
+  "home": {
+    "metaTitle": "Accueil",
+    "greeting": "Bonjour, {name}",
+    "signedInAs": "Vous êtes connecté avec <strong>{email}</strong>"
   }
 }

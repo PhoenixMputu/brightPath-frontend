@@ -1,11 +1,15 @@
 "use client";
 
+import { Loader2Icon } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { AuthHeading } from "@/components/layout/auth-heading";
-import { Link } from "@/i18n/navigation";
+import { useRefreshSessionMutation } from "@/hooks/use-refresh-session-mutation";
+import { Link, useRouter } from "@/i18n/navigation";
 import type { LoginInput } from "@/schemas/auth";
+import { NEXT_PARAM, safeNextPath } from "@/lib/session";
 
 import { LoginCodeForm } from "./login-code-form";
 import { LoginForm } from "./login-form";
@@ -23,7 +27,45 @@ type Step =
 /** Two-step sign-in: password check, then the code emailed by the API. */
 export function LoginFlow() {
   const t = useTranslations("auth.login");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextParam = searchParams.get(NEXT_PARAM);
+  const redirectTo = safeNextPath(nextParam);
   const [step, setStep] = useState<Step>({ name: "credentials" });
+
+  // Sent here by a protected page (?next=): the session may only need
+  // renewing (the access cookie lasts 15 minutes, the session 7 days).
+  // Try that silently before asking for the password.
+  const [resuming, setResuming] = useState(nextParam !== null);
+  const { mutateAsync: refreshSession } = useRefreshSessionMutation();
+
+  useEffect(() => {
+    if (nextParam === null) return;
+    let active = true;
+    // In development React runs this twice; both share one refresh request.
+    refreshSession()
+      .catch(() => false)
+      .then((renewed) => {
+        if (!active) return;
+        if (renewed) router.replace(redirectTo);
+        else setResuming(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [nextParam, redirectTo, refreshSession, router]);
+
+  if (resuming) {
+    return (
+      <div
+        role="status"
+        className="flex min-h-96 flex-col items-center justify-center gap-3 text-sm text-muted-foreground"
+      >
+        <Loader2Icon className="size-5 animate-spin" aria-hidden />
+        {t("resumingSession")}
+      </div>
+    );
+  }
 
   if (step.name === "code") {
     return (
@@ -33,6 +75,7 @@ export function LoginFlow() {
         credentials={step.credentials}
         codeSentAt={step.codeSentAt}
         alreadySent={step.alreadySent}
+        redirectTo={redirectTo}
         onCodeResent={() =>
           setStep({ ...step, codeSentAt: Date.now(), alreadySent: false })
         }

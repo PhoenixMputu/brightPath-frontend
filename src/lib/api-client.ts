@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export class ApiError extends Error {
   constructor(
@@ -20,7 +20,37 @@ export class ApiError extends Error {
   }
 }
 
-type RequestOptions = Omit<RequestInit, "body"> & { body?: unknown };
+let pendingRefresh: Promise<boolean> | null = null;
+
+/**
+ * POST /auth/refresh: swaps the refresh_token cookie for a new pair of
+ * cookies. The refresh token is single-use and reusing one revokes the whole
+ * session, so concurrent callers share one request. Resolves to false when
+ * the user has to sign in again.
+ */
+export function refreshSession(): Promise<boolean> {
+  pendingRefresh ??= fetch(`${API_URL}/auth/refresh`, {
+    method: "POST",
+    credentials: "include",
+    headers: { Accept: "application/json" },
+  })
+    .then((response) => response.ok)
+    .catch(() => false)
+    .finally(() => {
+      pendingRefresh = null;
+    });
+  return pendingRefresh;
+}
+
+type RequestOptions = Omit<RequestInit, "body"> & {
+  body?: unknown;
+  /**
+   * On a 401, renew the session once and replay the request. Default: true
+   * in the browser, except for /auth/* endpoints. Off on the server, which
+   * never sees the refresh_token cookie.
+   */
+  retryOnUnauthorized?: boolean;
+};
 
 /**
  * Small fetch client for the BrightPath API. Sends cookies, encodes JSON
@@ -28,18 +58,31 @@ type RequestOptions = Omit<RequestInit, "body"> & { body?: unknown };
  */
 export async function apiFetch<T>(
   path: string,
-  { body, headers, ...init }: RequestOptions = {},
+  { body, headers, retryOnUnauthorized, ...init }: RequestOptions = {},
 ): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: {
-      Accept: "application/json",
-      ...(body !== undefined && { "Content-Type": "application/json" }),
-      ...headers,
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  const send = () =>
+    fetch(`${API_URL}${path}`, {
+      ...init,
+      credentials: "include",
+      headers: {
+        Accept: "application/json",
+        ...(body !== undefined && { "Content-Type": "application/json" }),
+        ...headers,
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+
+  let response = await send();
+
+  const canRetry =
+    retryOnUnauthorized ??
+    (typeof window !== "undefined" && !path.startsWith("/auth/"));
+  // The access_token cookie lives 15 minutes: once it is gone the API answers
+  // 401 (UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED) while the session is still
+  // valid. Renew it and try once more.
+  if (response.status === 401 && canRetry && (await refreshSession())) {
+    response = await send();
+  }
 
   const isJson = response.headers
     .get("content-type")

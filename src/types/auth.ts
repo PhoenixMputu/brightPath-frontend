@@ -32,6 +32,19 @@ export type MessageResponse = {
   message: string;
 };
 
+/** GET /users/me. */
+export type UserResponse = {
+  message: string;
+  data: User;
+};
+
+/** Error codes of GET /users/me. */
+export const ME_ERROR_CODES = {
+  unauthenticated: "UNAUTHENTICATED",
+  accessTokenExpired: "ACCESS_TOKEN_EXPIRED",
+  userNotFound: "USER_NOT_FOUND",
+} as const;
+
 export type VerifyLoginResponse = {
   message: string;
   /** The signed-in user. The session tokens are set as httpOnly cookies. */

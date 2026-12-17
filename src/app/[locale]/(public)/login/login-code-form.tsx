@@ -71,6 +71,8 @@ type LoginCodeFormProps = {
   codeSentAt: number;
   /** The previous code was still valid when this step opened. */
   alreadySent: boolean;
+  /** Where to go once signed in: an in-app path, already validated. */
+  redirectTo: string;
   onCodeResent: () => void;
   /** Back to step 1, e.g. to use another account. */
   onBack: () => void;
@@ -81,6 +83,7 @@ export function LoginCodeForm({
   credentials,
   codeSentAt,
   alreadySent,
+  redirectTo,
   onCodeResent,
   onBack,
 }: LoginCodeFormProps) {
@@ -128,8 +131,7 @@ export function LoginCodeForm({
       {
         onSuccess: () => {
           toast.success(t("success"));
-          router.replace("/");
-          router.refresh();
+          router.replace(redirectTo);
         },
         onError: (error) => {
           const errorCode = error instanceof ApiError ? error.code : undefined;

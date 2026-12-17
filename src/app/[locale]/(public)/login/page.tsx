@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Suspense } from "react";
 
 import { AuthShell } from "@/components/layout/auth-shell";
 
@@ -21,7 +22,10 @@ export default async function LoginPage({
 
   return (
     <AuthShell>
-      <LoginFlow />
+      {/* LoginFlow reads ?next=: the rest of the page stays static. */}
+      <Suspense fallback={<div className="min-h-96" aria-hidden />}>
+        <LoginFlow />
+      </Suspense>
     </AuthShell>
   );
 }
