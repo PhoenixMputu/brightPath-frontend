@@ -13,10 +13,14 @@ const emailField = z
 
 export const loginSchema = z.object({
   email: emailField,
-  password: z.string().min(1, { error: "passwordRequired" }),
-  rememberMe: z.boolean(),
+  // Not trimmed and no strength rules: the API checks it as typed.
+  password: z
+    .string()
+    .min(1, { error: "passwordRequired" })
+    .max(128, { error: "passwordTooLong" }),
 });
 
+/** Body of POST /auth/login. */
 export type LoginInput = z.infer<typeof loginSchema>;
 
 // Password rules from the API (RegisterDto): 8-128 chars, upper, lower, digit.
@@ -114,6 +118,10 @@ export const verifyEmailSchema = z.object({
 
 /** Body of POST /auth/verify-email. */
 export type VerifyEmailInput = z.output<typeof verifyEmailSchema>;
+
+/** Body of POST /auth/verify-login: same shape as verify-email. */
+export const verifyLoginSchema = verifyEmailSchema;
+export type VerifyLoginInput = z.output<typeof verifyLoginSchema>;
 
 /** The verify-email form only asks for the code: the email comes from signup. */
 export const verificationCodeSchema = verifyEmailSchema.pick({ code: true });

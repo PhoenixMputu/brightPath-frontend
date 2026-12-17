@@ -3,26 +3,34 @@ import type {
   LoginInput,
   RegisterPayload,
   VerifyEmailInput,
+  VerifyLoginInput,
 } from "@/schemas/auth";
 import type {
   MessageResponse,
   RegisterResponse,
   VerifyEmailResponse,
+  VerifyLoginResponse,
 } from "@/types/auth";
 
-export type LoginResponse = {
-  user: {
-    id: string;
-    email: string;
-  };
-};
-
-// The API has no login endpoint yet: this path is a placeholder until it exists.
-// The session itself will be set by the API as an HTTP-only cookie.
+/**
+ * POST /auth/login, step 1: checks the password and emails a 6-digit code.
+ * No session is opened yet. Calling it again sends a new code.
+ */
 export function login(input: LoginInput) {
-  return apiFetch<LoginResponse>("/auth/login", {
+  return apiFetch<MessageResponse>("/auth/login", {
     method: "POST",
-    body: input,
+    body: { email: input.email, password: input.password },
+  });
+}
+
+/**
+ * POST /auth/verify-login, step 2: exchanges the code for a session.
+ * The session tokens come back as httpOnly cookies, never in the body.
+ */
+export function verifyLogin(input: VerifyLoginInput) {
+  return apiFetch<VerifyLoginResponse>("/auth/verify-login", {
+    method: "POST",
+    body: { email: input.email, code: input.code },
   });
 }
 
