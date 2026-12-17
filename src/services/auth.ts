@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, refreshSession } from "@/lib/api-client";
 import type {
   LoginInput,
   RegisterPayload,
@@ -69,4 +69,13 @@ export function resendVerificationCode(email: string) {
     method: "POST",
     body: { email },
   });
+}
+
+/**
+ * POST /auth/refresh: renews the session from the refresh_token cookie.
+ * Resolves to false when the user has to sign in again. Shared with the
+ * fetch client, which also calls it after a 401.
+ */
+export function refresh() {
+  return refreshSession();
 }
