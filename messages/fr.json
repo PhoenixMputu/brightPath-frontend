@@ -33,7 +33,8 @@
       "errorLocked": "Trop de codes incorrects aujourd'hui. Réessayez dans 24 heures.",
       "errorTooManyRequests": "Trop de tentatives. Patientez quelques minutes et réessayez.",
       "errorCodeNotSent": "Le code de connexion n'a pas pu être envoyé. Réessayez.",
-      "resumingSession": "Reprise de votre session…"
+      "resumingSession": "Reprise de votre session…",
+      "sessionRevoked": "Vous avez été déconnecté, car votre compte s'est connecté sur un autre appareil. Un compte ne peut être connecté que sur un appareil à la fois."
     },
     "brand": {
       "eyebrow": "Orientation scolaire",

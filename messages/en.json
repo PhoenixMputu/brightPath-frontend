@@ -33,7 +33,8 @@
       "errorLocked": "Too many wrong codes today. Try again in 24 hours.",
       "errorTooManyRequests": "Too many attempts. Wait a few minutes and try again.",
       "errorCodeNotSent": "The sign-in code couldn't be sent. Try again.",
-      "resumingSession": "Resuming your session…"
+      "resumingSession": "Resuming your session…",
+      "sessionRevoked": "You were signed out because your account signed in on another device. An account can only be signed in on one device at a time."
     },
     "brand": {
       "eyebrow": "School guidance",

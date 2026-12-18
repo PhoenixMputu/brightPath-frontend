@@ -6,10 +6,16 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { AuthHeading } from "@/components/layout/auth-heading";
+import { FormAlert } from "@/components/shared/form-alert";
 import { useRefreshSessionMutation } from "@/hooks/use-refresh-session-mutation";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { LoginInput } from "@/schemas/auth";
-import { NEXT_PARAM, safeNextPath } from "@/lib/session";
+import {
+  NEXT_PARAM,
+  REASON_PARAM,
+  safeNextPath,
+  SESSION_REVOKED_REASON,
+} from "@/lib/session";
 
 import { LoginCodeForm } from "./login-code-form";
 import { LoginForm } from "./login-form";
@@ -31,16 +37,20 @@ export function LoginFlow() {
   const searchParams = useSearchParams();
   const nextParam = searchParams.get(NEXT_PARAM);
   const redirectTo = safeNextPath(nextParam);
+  // One session per user: signed out because the account signed in on
+  // another device. Renewing cannot work, so explain and ask to sign in.
+  const revoked = searchParams.get(REASON_PARAM) === SESSION_REVOKED_REASON;
   const [step, setStep] = useState<Step>({ name: "credentials" });
 
   // Sent here by a protected page (?next=): the session may only need
   // renewing (the access cookie lasts 15 minutes, the session 7 days).
   // Try that silently before asking for the password.
-  const [resuming, setResuming] = useState(nextParam !== null);
+  const shouldResume = nextParam !== null && !revoked;
+  const [resuming, setResuming] = useState(shouldResume);
   const { mutateAsync: refreshSession } = useRefreshSessionMutation();
 
   useEffect(() => {
-    if (nextParam === null) return;
+    if (!shouldResume) return;
     let active = true;
     // In development React runs this twice; both share one refresh request.
     refreshSession()
@@ -53,7 +63,7 @@ export function LoginFlow() {
     return () => {
       active = false;
     };
-  }, [nextParam, redirectTo, refreshSession, router]);
+  }, [shouldResume, redirectTo, refreshSession, router]);
 
   if (resuming) {
     return (
@@ -89,6 +99,12 @@ export function LoginFlow() {
   return (
     <>
       <AuthHeading title={t("title")} subtitle={t("subtitle")} />
+
+      {revoked && (
+        <div className="mb-5">
+          <FormAlert variant="info">{t("sessionRevoked")}</FormAlert>
+        </div>
+      )}
 
       <LoginForm
         defaultEmail={step.email}

@@ -1,3 +1,5 @@
+import { ME_ERROR_CODES } from "@/types/auth";
+
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export class ApiError extends Error {
@@ -42,6 +44,19 @@ export function refreshSession(): Promise<boolean> {
   return pendingRefresh;
 }
 
+/** The `code` of an error response, read from a copy so the body stays unread. */
+async function errorCode(response: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await response.clone().json();
+    if (typeof body === "object" && body !== null && "code" in body) {
+      return typeof body.code === "string" ? body.code : undefined;
+    }
+  } catch {
+    // Not JSON: no code.
+  }
+  return undefined;
+}
+
 type RequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
   /**
@@ -79,8 +94,14 @@ export async function apiFetch<T>(
     (typeof window !== "undefined" && !path.startsWith("/auth/"));
   // The access_token cookie lives 15 minutes: once it is gone the API answers
   // 401 (UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED) while the session is still
-  // valid. Renew it and try once more.
-  if (response.status === 401 && canRetry && (await refreshSession())) {
+  // valid. Renew it and try once more. Not after SESSION_REVOKED: the
+  // account signed in elsewhere and the refresh token is refused too.
+  if (
+    response.status === 401 &&
+    canRetry &&
+    (await errorCode(response)) !== ME_ERROR_CODES.sessionRevoked &&
+    (await refreshSession())
+  ) {
     response = await send();
   }
 
