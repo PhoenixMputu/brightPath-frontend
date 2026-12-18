@@ -108,6 +108,14 @@ export function resetPassword(input: ResetPasswordPayload) {
 }
 
 /**
+ * POST /auth/logout: ends this device's session and clears both session
+ * cookies. Succeeds even when the session had already ended.
+ */
+export function logout() {
+  return apiFetch<MessageResponse>("/auth/logout", { method: "POST" });
+}
+
+/**
  * POST /auth/refresh: renews the session from the refresh_token cookie.
  * Resolves to false when the user has to sign in again. Shared with the
  * fetch client, which also calls it after a 401.
