@@ -2,13 +2,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlertIcon, ClockIcon, Loader2Icon } from "lucide-react";
-import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { AuthHeading } from "@/components/layout/auth-heading";
+import { OtpCodeInput } from "@/components/shared/otp-code-input";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Field,
@@ -17,12 +17,6 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
-import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSeparator,
-  InputOTPSlot,
-} from "@/components/ui/input-otp";
 import { EXPIRY_WARNING_SECONDS, useCodeTimers } from "@/hooks/use-code-timers";
 import { useMounted } from "@/hooks/use-mounted";
 import { useResendVerificationCodeMutation } from "@/hooks/use-resend-verification-code-mutation";
@@ -32,7 +26,6 @@ import { ApiError } from "@/lib/api-client";
 import { formatSeconds } from "@/lib/format-duration";
 import { cn } from "@/lib/utils";
 import {
-  VERIFICATION_CODE_LENGTH,
   verificationCodeSchema,
   type VerificationCodeInput,
 } from "@/schemas/auth";
@@ -269,7 +262,7 @@ function VerifyEmailContent({ email }: { email: string }) {
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
                 <FieldLabel htmlFor="code">{t("codeLabel")}</FieldLabel>
-                <InputOTP
+                <OtpCodeInput
                   ref={field.ref}
                   id="code"
                   name={field.name}
@@ -281,39 +274,13 @@ function VerifyEmailContent({ email }: { email: string }) {
                   onBlur={field.onBlur}
                   // Six digits typed or pasted: verify right away.
                   onComplete={() => submit()}
-                  maxLength={VERIFICATION_CODE_LENGTH}
-                  pattern={REGEXP_ONLY_DIGITS}
-                  autoComplete="one-time-code"
-                  autoFocus
                   disabled={isPending || expired}
-                  aria-invalid={fieldState.invalid}
+                  invalid={fieldState.invalid}
                   aria-describedby={cn(
                     "code-validity",
                     fieldState.invalid && "code-error",
                   )}
-                  containerClassName="gap-2 sm:gap-3"
-                >
-                  {[
-                    [0, 1, 2],
-                    [3, 4, 5],
-                  ].map((group, groupIndex) => (
-                    <div key={groupIndex} className="contents">
-                      {groupIndex > 0 && (
-                        <InputOTPSeparator className="text-muted-foreground" />
-                      )}
-                      <InputOTPGroup>
-                        {group.map((index) => (
-                          <InputOTPSlot
-                            key={index}
-                            index={index}
-                            aria-invalid={fieldState.invalid}
-                            className="size-11 text-lg tabular-nums sm:size-12"
-                          />
-                        ))}
-                      </InputOTPGroup>
-                    </div>
-                  ))}
-                </InputOTP>
+                />
 
                 {fieldState.error?.message && (
                   <FieldError id="code-error">

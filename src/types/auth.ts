@@ -62,6 +62,22 @@ export const LOGIN_ERROR_CODES = {
   codeNotSent: "LOGIN_CODE_NOT_SENT",
 } as const;
 
+/**
+ * Error codes of the password reset. Forgot-password always answers 200 for
+ * a valid email, whether or not the account exists.
+ */
+export const RESET_PASSWORD_ERROR_CODES = {
+  tooManyRequests: "TOO_MANY_REQUESTS",
+  /** verify-reset-code: wrong, expired or used code, unknown email, locked user. */
+  codeInvalid: "RESET_CODE_INVALID",
+  /** verify-reset-code: right code, but the reset could not start. */
+  notStarted: "PASSWORD_RESET_NOT_STARTED",
+  /** reset-password: password too weak or invalid body; the token is kept. */
+  validationFailed: "VALIDATION_FAILED",
+  /** reset-password: reset cookie missing, expired or already used. */
+  tokenInvalid: "RESET_TOKEN_INVALID",
+} as const;
+
 /** Error codes of POST /auth/verify-login (step 2: code exchanged for a session). */
 export const VERIFY_LOGIN_ERROR_CODES = {
   invalid: "OTP_INVALID",

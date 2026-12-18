@@ -123,6 +123,34 @@ export type VerifyEmailInput = z.output<typeof verifyEmailSchema>;
 export const verifyLoginSchema = verifyEmailSchema;
 export type VerifyLoginInput = z.output<typeof verifyLoginSchema>;
 
+/** Body of POST /auth/forgot-password. */
+export const forgotPasswordSchema = z.object({ email: emailField });
+export type ForgotPasswordInput = z.output<typeof forgotPasswordSchema>;
+
+/** Body of POST /auth/verify-reset-code: same shape as verify-email. */
+export const verifyResetCodeSchema = verifyEmailSchema;
+export type VerifyResetCodeInput = z.output<typeof verifyResetCodeSchema>;
+
+const newPasswordPair = z.object({
+  newPassword: passwordField,
+  // Form only: never sent to the API.
+  confirmPassword: passwordPair.shape.confirmPassword,
+});
+
+/** New password form: same rules as at registration, typed twice. */
+export const resetPasswordSchema = newPasswordPair.refine(
+  (values) => values.newPassword === values.confirmPassword,
+  {
+    error: "passwordMismatch",
+    path: ["confirmPassword"],
+    // Compare only once both fields are valid on their own.
+    when: (payload) => newPasswordPair.safeParse(payload.value).success,
+  },
+);
+export type ResetPasswordFormValues = z.input<typeof resetPasswordSchema>;
+/** Body of POST /auth/reset-password. */
+export type ResetPasswordPayload = { newPassword: string };
+
 /** The verify-email form only asks for the code: the email comes from signup. */
 export const verificationCodeSchema = verifyEmailSchema.pick({ code: true });
 export type VerificationCodeInput = z.output<typeof verificationCodeSchema>;

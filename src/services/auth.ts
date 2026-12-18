@@ -1,9 +1,12 @@
 import { apiFetch, refreshSession } from "@/lib/api-client";
 import type {
+  ForgotPasswordInput,
   LoginInput,
   RegisterPayload,
+  ResetPasswordPayload,
   VerifyEmailInput,
   VerifyLoginInput,
+  VerifyResetCodeInput,
 } from "@/schemas/auth";
 import type {
   MessageResponse,
@@ -68,6 +71,39 @@ export function resendVerificationCode(email: string) {
   return apiFetch<MessageResponse>("/auth/resend-verification-code", {
     method: "POST",
     body: { email },
+  });
+}
+
+/**
+ * POST /auth/forgot-password, step 1: emails a 6-digit reset code. Answers
+ * the same whether or not the account exists. Calling it again resends.
+ */
+export function forgotPassword(input: ForgotPasswordInput) {
+  return apiFetch<MessageResponse>("/auth/forgot-password", {
+    method: "POST",
+    body: { email: input.email },
+  });
+}
+
+/**
+ * POST /auth/verify-reset-code, step 2: consumes the code. The API sets the
+ * httpOnly password_reset_token cookie (10 minutes) used by step 3.
+ */
+export function verifyResetCode(input: VerifyResetCodeInput) {
+  return apiFetch<MessageResponse>("/auth/verify-reset-code", {
+    method: "POST",
+    body: { email: input.email, code: input.code },
+  });
+}
+
+/**
+ * POST /auth/reset-password, step 3: sets the new password and signs the
+ * user out everywhere. No session is opened: sign in again afterwards.
+ */
+export function resetPassword(input: ResetPasswordPayload) {
+  return apiFetch<MessageResponse>("/auth/reset-password", {
+    method: "POST",
+    body: { newPassword: input.newPassword },
   });
 }
 
