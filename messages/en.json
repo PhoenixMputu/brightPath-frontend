@@ -224,5 +224,11 @@
     "metaTitle": "Home",
     "greeting": "Hello, {name}",
     "signedInAs": "You are signed in as <strong>{email}</strong>"
+  },
+  "userMenu": {
+    "open": "Account menu for {name}",
+    "signOut": "Sign out",
+    "signingOut": "Signing out…",
+    "signOutError": "Sign-out failed. Check your connection and try again."
   }
 }

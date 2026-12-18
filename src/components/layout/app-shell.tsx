@@ -1,7 +1,7 @@
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { LocaleSwitcher } from "@/components/shared/locale-switcher";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
-import { UserBadge } from "@/components/shared/user-badge";
+import { UserMenu } from "@/components/shared/user-menu";
 import { Link } from "@/i18n/navigation";
 
 /** Frame of the signed-in pages: top bar, then the page. */
@@ -19,7 +19,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-2 sm:gap-3">
             <LocaleSwitcher />
             <ThemeToggle />
-            <UserBadge />
+            <UserMenu />
           </div>
         </div>
       </header>

@@ -224,5 +224,11 @@
     "metaTitle": "Accueil",
     "greeting": "Bonjour, {name}",
     "signedInAs": "Vous êtes connecté avec <strong>{email}</strong>"
+  },
+  "userMenu": {
+    "open": "Menu du compte de {name}",
+    "signOut": "Se déconnecter",
+    "signingOut": "Déconnexion…",
+    "signOutError": "La déconnexion a échoué. Vérifiez votre connexion et réessayez."
   }
 }
