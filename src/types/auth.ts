@@ -38,10 +38,15 @@ export type UserResponse = {
   data: User;
 };
 
-/** Error codes of GET /users/me. */
+/** Error codes of GET /users/me (and of every request that needs a session). */
 export const ME_ERROR_CODES = {
   unauthenticated: "UNAUTHENTICATED",
   accessTokenExpired: "ACCESS_TOKEN_EXPIRED",
+  /**
+   * One session per user: the account signed in on another device. Renewing
+   * will not help, the user must sign in again.
+   */
+  sessionRevoked: "SESSION_REVOKED",
   userNotFound: "USER_NOT_FOUND",
 } as const;
 

@@ -11,18 +11,27 @@ import { SessionGuard } from "@/components/layout/session-guard";
 import { redirect } from "@/i18n/navigation";
 import { ApiError } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
-import { NEXT_PARAM } from "@/lib/session";
+import {
+  NEXT_PARAM,
+  REASON_PARAM,
+  SESSION_REVOKED_REASON,
+} from "@/lib/session";
 import { getMe } from "@/services/users";
-import type { User } from "@/types/auth";
+import { ME_ERROR_CODES, type User } from "@/types/auth";
 
 /** Asks the API who is signed in, with the browser's cookies. */
-async function loadUser(): Promise<User | "unauthenticated" | "gone"> {
+async function loadUser(): Promise<
+  User | "unauthenticated" | "revoked" | "gone"
+> {
   const cookieStore = await cookies();
   try {
     return (await getMe({ cookie: cookieStore.toString() })).data;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      return "unauthenticated";
+      // One session per user: the account signed in on another device.
+      return error.code === ME_ERROR_CODES.sessionRevoked
+        ? "revoked"
+        : "unauthenticated";
     }
     if (error instanceof ApiError && error.status === 404) return "gone";
     // API down or failing: show the error page rather than a login form.
@@ -45,6 +54,16 @@ export default async function ProtectedLayout({
   if (user === "unauthenticated") {
     // The login page tries to renew the session before showing the form.
     redirect({ href: { pathname: "/login", query: { [NEXT_PARAM]: "/" } }, locale });
+  }
+  if (user === "revoked") {
+    // Renewing would fail too: the login page explains why instead.
+    redirect({
+      href: {
+        pathname: "/login",
+        query: { [NEXT_PARAM]: "/", [REASON_PARAM]: SESSION_REVOKED_REASON },
+      },
+      locale,
+    });
   }
   if (user === "gone") {
     // The account no longer exists: renewing would loop, just sign in.

@@ -4,7 +4,12 @@ import { useEffect } from "react";
 
 import { useRefreshSessionMutation } from "@/hooks/use-refresh-session-mutation";
 import { useRouter } from "@/i18n/navigation";
-import { NEXT_PARAM, safeNextPath } from "@/lib/session";
+import {
+  NEXT_PARAM,
+  REASON_PARAM,
+  safeNextPath,
+  SESSION_REVOKED_REASON,
+} from "@/lib/session";
 
 /**
  * Keeps signed-in users off the guest pages (login, signup...).
@@ -23,16 +28,19 @@ export function GuestGuard({ children }: { children: React.ReactNode }) {
   const { mutateAsync: refreshSession } = useRefreshSessionMutation();
 
   useEffect(() => {
+    // Read here, not with useSearchParams: that would turn every guest page
+    // into a client-only render.
+    const params = new URLSearchParams(window.location.search);
+    // Signed out because the account signed in elsewhere: the refresh token
+    // is refused, no need to ask.
+    if (params.get(REASON_PARAM) === SESSION_REVOKED_REASON) return;
     let active = true;
     // In development React runs this twice; both share one refresh request.
     refreshSession()
       .catch(() => false)
       .then((renewed) => {
         if (!active || !renewed) return;
-        // Read here, not with useSearchParams: that would turn every guest
-        // page into a client-only render.
-        const next = new URLSearchParams(window.location.search).get(NEXT_PARAM);
-        router.replace(safeNextPath(next));
+        router.replace(safeNextPath(params.get(NEXT_PARAM)));
       });
     return () => {
       active = false;
